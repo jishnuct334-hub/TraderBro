@@ -2,7 +2,7 @@ export const config = { api: { bodyParser: { sizeLimit: '8mb' } } };
 
 async function callGemini(model, apiKey, payload) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
+  const timer = setTimeout(() => controller.abort(), 8500);
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -16,7 +16,11 @@ async function callGemini(model, apiKey, payload) {
     const data = await res.json();
     return { ok: res.ok, status: res.status, data };
   } catch (e) {
-    return { ok: false, status: 504, data: { error: { message: 'Server busy, please try again.' } } };
+    return {
+      ok: false,
+      status: 504,
+      data: { error: { message: e.name === 'AbortError' ? 'Response took too long, try again.' : e.message } }
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -42,15 +46,17 @@ export default async function handler(req, res) {
 
   const payload = {
     systemInstruction,
-    contents: contents.slice(-10),
-    generationConfig: { temperature: 0.5, maxOutputTokens: 1500 }
+    contents: contents.slice(-6),
+    generationConfig: { temperature: 0.5, maxOutputTokens: 800 }
   };
 
+  const attempts = ['gemini-3.8-flash', 'gemini-3.8-flash-lite', 'gemini-3.8-flash'];
   let lastStatus = 503;
-  let lastError = 'AI service busy. Please try again.';
+  let lastError = 'High demand on Google AI free tier. Please try again.';
 
-  for (const model of ['gemini-3.8-flash-lite', 'gemini-3.8-flash']) {
-    const r = await callGemini(model, apiKey, payload);
+  for (let i = 0; i < attempts.length; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 500));
+    const r = await callGemini(attempts[i], apiKey, payload);
     if (r.ok) {
       const text = r.data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
       return res.status(200).json({ text });
