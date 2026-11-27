@@ -1,0 +1,29 @@
+{
+  "name": "traderBro - Indian Share Market & Chart AI",
+  "short_name": "traderBro",
+  "description": "AI chart screenshot analyzer, live Indian stock charts, F&O risk calculator, trade journal, and market learning companion.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "categories": [
+    "finance",
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
