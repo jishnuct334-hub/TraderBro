@@ -35,28 +35,49 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Invalid contents payload' });
     }
 
-    const upstream = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction,
-          contents: contents.slice(-10),
-          generationConfig: { temperature: 0.5, maxOutputTokens: 1500 }
-        })
-      }
-    );
+    const models = [
+      'gemini-3.8-flash',
+      'gemini-3.8-flash-lite',
+      'gemini-3.5-flash',
+      'gemini-3.0-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-3.8-flash'
+    ];
 
-    const data = await upstream.json();
-    if (!upstream.ok) {
-      const msg = data?.error?.message || `Upstream HTTP ${upstream.status}`;
-      return res.status(upstream.status).json({ error: msg });
+    let lastError = 'AI service busy. Please try again.';
+    let lastStatus = 503;
+
+    for (let i = 0; i < models.length; i++) {
+      const model = models[i];
+      if (i > 0) {
+        await new Promise((r) => setTimeout(r, 400));
+      }
+
+      const upstream = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction,
+            contents: contents.slice(-10),
+            generationConfig: { temperature: 0.5, maxOutputTokens: 1500 }
+          })
+        }
+      );
+
+      const data = await upstream.json();
+      if (upstream.ok) {
+        const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+        return res.status(200).json({ text });
+      }
+
+      lastStatus = upstream.status;
+      lastError = data?.error?.message || `Upstream HTTP ${upstream.status}`;
     }
 
-    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-    return res.status(200).json({ text });
+    return res.status(lastStatus).json({ error: lastError });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Server error' });
   }
-          }
+}
